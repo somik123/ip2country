@@ -9,5 +9,10 @@ services:
     restart: unless-stopped
     ports:
       - 8080:80
+    environment:
+      # Secret needed for /api/update. Leave empty to disable updates over HTTP.
+      UPDATE_TOKEN: ${UPDATE_TOKEN:-}
+      # Only trust X-Forwarded-For from these proxies, e.g. 172.18.0.1. Leave empty to trust all.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       - ip2country_db:/var/www/html/db/

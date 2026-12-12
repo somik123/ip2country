@@ -41,6 +41,9 @@ RUN chmod +x /start.sh \
     location ~ ^/api/([a-zA-Z0-9]+)(?:/([a-zA-Z0-9:=\+\.\-]+))?$ { \n\
         rewrite ^/api/([a-zA-Z0-9]+)(?:/([a-zA-Z0-9:=\+\.\-]+))?$ /index.php?mode=\$1&ip=\$2 last; \n\
     } \n\
+    location ^~ /db/ { \n\
+        return 404; \n\
+    } \n\
     location / { \n\
             try_files \$uri \$uri/ =404; \n\
     } \n\
@@ -51,14 +54,15 @@ RUN chmod +x /start.sh \
 }" > /etc/nginx/sites-available/default \
     && echo "\n\n\
 short_open_tag = On \n\
-display_errors = on \n\
-error_reporting = E_ALL & ~E_NOTICE & ~E_STRICT & ~E_DEPRECATED & ~E_WARNING \n\
-error_log = error_log \n\
+display_errors = Off \n\
+error_reporting = E_ALL & ~E_DEPRECATED \n\
+log_errors = On \n\
 output_buffering = Off \n\
 date.timezone = \"Asia/Singapore\" \n\
 upload_max_filesize = 50M \n\
 post_max_size = 50M \n\
-memory_limit = 128M \n" >> /etc/php/${PHP_VERSION}/fpm/php.ini
+memory_limit = 128M \n" >> /etc/php/${PHP_VERSION}/fpm/php.ini \
+    && sed -i -e "s/^pm.max_children = .*/pm.max_children = 10/" /etc/php/${PHP_VERSION}/fpm/pool.d/www.conf
 
 EXPOSE 80
 
