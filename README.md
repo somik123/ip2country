@@ -4,6 +4,8 @@ This script will download IP to Country CSV files from multiple location and con
 
 Retreve country by providing the IP in the format: https://example.com/api/v2/1.1.1.1
 
+The Docker image `somik123/ip2country` is built for `linux/amd64` and `linux/arm64`.
+
 ## Updating the database
 
 The database is created when the container starts for the first time. After that, the container updates it automatically once it is a week old.
