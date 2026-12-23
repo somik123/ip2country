@@ -5,6 +5,8 @@ FROM ubuntu:26.04 AS base
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Asia/Singapore
 ENV PHP_VERSION=8.5
+# Log every lookup (caller, IP, result) to the container console. Set to false to turn off.
+ENV LOG_LOOKUPS=true
 
 # Install dependencies
 RUN apt update \
@@ -64,6 +66,18 @@ post_max_size = 50M \n\
 memory_limit = 128M \n" >> /etc/php/${PHP_VERSION}/fpm/php.ini \
     && sed -i -e "s/^pm.max_children = .*/pm.max_children = 10/" /etc/php/${PHP_VERSION}/fpm/pool.d/www.conf
 
+# Logs go to the container console (docker logs), not to files
+RUN ln -sf /dev/stdout /var/log/nginx/access.log \
+    && ln -sf /dev/stderr /var/log/nginx/error.log \
+    && echo "fastcgi.logging = 0" >> /etc/php/${PHP_VERSION}/fpm/php.ini \
+    && sed -i -e "s|^error_log = .*|error_log = /proc/1/fd/2|" /etc/php/${PHP_VERSION}/fpm/php-fpm.conf \
+    && sed -i -e "s/^;catch_workers_output = .*/catch_workers_output = yes/" \
+        -e "s/^;decorate_workers_output = .*/decorate_workers_output = no/" \
+        /etc/php/${PHP_VERSION}/fpm/pool.d/www.conf
+
 EXPOSE 80
+
+# nginx is the main process; SIGQUIT lets it finish open requests before it stops
+STOPSIGNAL SIGQUIT
 
 CMD ["sh", "/start.sh"]

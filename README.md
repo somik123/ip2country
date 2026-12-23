@@ -32,6 +32,18 @@ Set these as environment variables, or in a `.env` file next to `docker-compose.
 |---|---|
 | `UPDATE_TOKEN` | Secret needed for `/api/update` and the "Update Database" link. If it is empty, updates over HTTP are disabled. |
 | `TRUSTED_PROXIES` | Comma separated IPs or ranges of your reverse proxies, e.g. `172.18.0.1`. `/api/ip` only uses the `X-Forwarded-For` header if it comes from one of these. If it is empty, all proxies are trusted, so visitors can fake the IP that is shown for them. |
+| `LOG_LOOKUPS` | `true` (default) logs one line per lookup: who asked, which IP and the answer. `false` turns it off. |
+
+## Logs
+
+Everything goes to the container console: `docker logs -f ip2country`. That covers the start-up and update messages (with date and time), the nginx access and error logs, PHP errors, and the lookups, for example:
+
+```
+2026-12-18 14:08:23 lookup client=172.18.0.3 ip=8.8.8.8 api=v2 country=US confidence=100% sources=US,US,US,US,US,US
+2026-12-18 14:07:26 lookup client=172.18.0.3 ip=1.1.1.1 api=v2 refused=503
+```
+
+`refused` gives the HTTP status of a lookup that was not answered: `400` not a valid IP, `429` too many CSV lookups, `503` database not built yet.
 
 ## How to use (with docker-compose)
 1. Copy the `docker-compose.yml` to a folder of your choice.

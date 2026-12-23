@@ -461,6 +461,7 @@ function handle_api($mode)
         if ($mode === "b64") $ip = (string) base64_decode($ip, true);
 
         if ($ip2c->is_ipv6($ip) === null) {
+            log_lookup($mode, $ip, "refused=400");
             send_json(array("error" => "Not valid IPv4 or IPv6 address."), 400);
             return;
         }
@@ -471,16 +472,21 @@ function handle_api($mode)
             for ($i = 1; $i <= ip2country::MAX_CSV_LOOKUPS && !$slot; $i++)
                 $slot = $ip2c->get_lock("csv{$i}");
             if (!$slot) {
+                log_lookup($mode, $ip, "refused=429");
                 header("Retry-After: 5");
                 send_json(array("error" => "Too many CSV lookups are running. Try again later or use /api/v2/."), 429);
                 return;
             }
         } elseif (!$ip2c->is_ready()) {
+            log_lookup($mode, $ip, "refused=503");
             header("Retry-After: 60");
             send_json(array("error" => "The database is not ready yet. Try again later."), 503);
             return;
         }
-        send_json($ip2c->get_country($ip, $from_csv));
+        $result = $ip2c->get_country($ip, $from_csv);
+        log_lookup($mode, $ip, "country={$result['country']} confidence={$result['confidence']} sources="
+            . (implode(",", $result['raw_country']) ?: "-"));
+        send_json($result);
     } else {
         send_json(array("error" => "Unknown API endpoint."), 404);
     }
@@ -505,6 +511,17 @@ function is_update_allowed()
 {
     $token = trim((string) @file_get_contents("/run/ip2country/update_token"));
     return $token !== "" && hash_equals($token, $_SERVER['HTTP_X_UPDATE_TOKEN'] ?? "");
+}
+
+// Writes one line per lookup to the container console, unless LOG_LOOKUPS is false (set by start.sh)
+function log_lookup($mode, $ip, $result)
+{
+    if (getenv("LOG_LOOKUPS") === "false") return;
+    // The IP comes from the caller, so keep only characters an IP can have
+    $ip = preg_replace('/[^0-9A-Fa-f:.]/', '?', substr($ip, 0, 45));
+    $line = date("Y-m-d H:i:s") . " lookup client=" . get_remote_ip() . " ip=" . ($ip !== "" ? $ip : "-")
+        . " api={$mode} {$result}\n";
+    file_put_contents("php://stderr", $line);
 }
 
 // nginx already replaced this with the real client IP if the request came from a trusted proxy
